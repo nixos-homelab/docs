@@ -55,6 +55,7 @@
       inputs.homelab-storage.follows = "homelab-storage";
       inputs.kube-generators.follows = "homelab-shared/kube-generators";
       inputs.setup-secrets.follows = "homelab-shared/setup-secrets";
+      inputs.homelab-development.follows = "homelab-development";
     };
     homelab-finance = {
       url = "github:nixos-homelab/finance";
@@ -67,6 +68,7 @@
       inputs.kube-generators.follows = "homelab-shared/kube-generators";
       inputs.setup-secrets.follows = "homelab-shared/setup-secrets";
       inputs.homelab-monitoring.follows = "homelab-monitoring";
+      inputs.homelab-development.follows = "homelab-development";
     };
     homelab-networking = {
       url = "github:nixos-homelab/networking";
