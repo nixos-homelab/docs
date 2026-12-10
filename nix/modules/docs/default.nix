@@ -165,6 +165,7 @@ in
     inputs.homelab-shared.nixosModules.homepage
   ];
   config = lib.mkIf cfg.enable {
+    homelab.cert-manager.enable = true;
     homelab.cluster.images = [ image ];
     homelab.homepage = lib.mkIf config.homelab.homepage.enable {
       bookmarks.Homelab.Docs = {
