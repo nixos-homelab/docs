@@ -125,14 +125,17 @@ in
       type = lib.types.listOf lib.types.str;
       default = [ ];
     };
-    allowIngress = lib.mkOption {
+    from = lib.mkOption {
       description = ''
-        Groups allowed to reach the docs from outside the cluster (as `allowIngress` of a workload). Pods with `cluster`
-        egress, client VPN groups among them, reach them either way.
+        Who may reach the docs, as `from` of the port of a workload. Pods with `cluster` egress, client VPN groups among
+        them, reach them either way.
       '';
       type = lib.types.listOf lib.types.str;
-      default = [ ];
-      example = lib.literalExpression ''[ "local-lan" ]'';
+      default = [ "pods" ];
+      example = [
+        "pods"
+        "local-lan"
+      ];
     };
     tlsDomains = lib.mkOption {
       description = "Domains of the docs serving certificate";
@@ -185,8 +188,10 @@ in
       {
         submodule = "workload";
         args = {
-          inherit (cfg) allowIngress;
-          ports.https = port;
+          ports.https = {
+            containerPort = port;
+            inherit (cfg) from;
+          };
           container = {
             image = "${image.buildArgs.name}:${image.imageTag}";
             imagePullPolicy = "Never";
