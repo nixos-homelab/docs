@@ -43,10 +43,8 @@ let
             acme-production-issuer = { inherit webhook-config; };
           };
         homelab.homepage.enable = true;
-        homelab.docs = {
-          enable = true;
-          reservedIPs = [ "10.45.0.9" ];
-        };
+        homelab.docs.enable = true;
+        homelab.kubernetes.submodules.instances.docs.args.gateway.addresses = [ "10.45.0.9" ];
       }
     ];
   };

@@ -1,5 +1,5 @@
 # The docs site in the cluster: the same site as the public one, with the current value of every option it shows,
-# compiled in from this system's configuration, served by static-web-server over TLS behind a LoadBalancer IP.
+# compiled in from this system's configuration, served by static-web-server behind a Gateway.
 { inputs, self, ... }:
 {
   pkgs,
@@ -13,8 +13,7 @@ let
   ccfg = config.homelab.cluster;
   inherit (pkgs.stdenv.hostPlatform) system;
   domain = "docs.${config.homelab.workloads.domain}";
-  labels."app.kubernetes.io/name" = "docs";
-  port = 8443;
+  port = 8080;
 
   # The value of an option the site shows, as `{ value; changed; }`, or null when it has none: an option of a module
   # this system doesn't import, an unset option without a default, a value that throws. Options under `<name>`
@@ -108,9 +107,6 @@ let
       "--host=::"
       "--port=${toString port}"
       "--root=${site}"
-      "--http2"
-      "--http2-tls-cert=/tls/tls.crt"
-      "--http2-tls-key=/tls/tls.key"
       "--health"
       "--compression"
     ];
@@ -120,29 +116,6 @@ in
   options.homelab.docs = {
     enable = lib.mkEnableOption "the docs site, with the current values of this system's options";
     debug = lib.mkEnableOption "debug mode";
-    reservedIPs = lib.mkOption {
-      description = "Reserved IPs for the docs loadbalancer";
-      type = lib.types.listOf lib.types.str;
-      default = [ ];
-    };
-    from = lib.mkOption {
-      description = ''
-        Who may reach the docs, as `from` of the port of a workload. Pods with `cluster` egress, client VPN groups among
-        them, reach them either way.
-      '';
-      type = lib.types.listOf lib.types.str;
-      default = [ "pods" ];
-      example = [
-        "pods"
-        "local-lan"
-      ];
-    };
-    tlsDomains = lib.mkOption {
-      description = "Domains of the docs serving certificate";
-      type = lib.types.listOf lib.types.str;
-      default = [ domain ];
-      defaultText = lib.literalExpression ''[ "docs.''${config.homelab.workloads.domain}" ]'';
-    };
     withoutValues = lib.mkOption {
       description = ''
         Options shown without their value, each with the options below it. These hold the cluster manifests, the docs
@@ -168,7 +141,6 @@ in
     inputs.homelab-shared.nixosModules.homepage
   ];
   config = lib.mkIf cfg.enable {
-    homelab.cert-manager.enable = true;
     homelab.cluster.images = [ image ];
     homelab.homepage = lib.mkIf config.homelab.homepage.enable {
       bookmarks.Homelab.Docs = {
@@ -188,63 +160,22 @@ in
       {
         submodule = "workload";
         args = {
-          ports.https = {
-            containerPort = port;
-            inherit (cfg) from;
-          };
+          ingressPort = port;
+          ports.web = port;
           container = {
             image = "${image.buildArgs.name}:${image.imageTag}";
             imagePullPolicy = "Never";
             livenessProbe.httpGet = {
-              scheme = "HTTPS";
-              port = "https";
+              port = "web";
               path = "/health";
             };
             readinessProbe.httpGet = {
-              scheme = "HTTPS";
-              port = "https";
+              port = "web";
               path = "/health";
             };
-            volumeMounts."/tls" = {
-              name = "tls";
-              readOnly = true;
-            };
           };
         };
-        config.kubernetes.resources = {
-          certificates.docs = {
-            metadata = { inherit labels; };
-            spec = {
-              secretName = "docs-tls";
-              commonName = domain;
-              dnsNames = cfg.tlsDomains;
-              issuerRef = {
-                group = "cert-manager.io";
-                kind = "ClusterIssuer";
-                name = config.homelab.workloads.acmeProvider;
-              };
-            };
-          };
-          services.docs.spec = ipFamilies;
-          services.docs-external = {
-            metadata = {
-              inherit labels;
-              annotations = {
-                "external-dns.alpha.kubernetes.io/hostname" = domain;
-              }
-              // lib.optionalAttrs (cfg.reservedIPs != [ ]) { "lbipam.cilium.io/ips" = lib.join "," cfg.reservedIPs; };
-            };
-            spec = ipFamilies // {
-              type = "LoadBalancer";
-              selector = labels;
-              ports.https = {
-                port = 443;
-                targetPort = port;
-              };
-            };
-          };
-          deployments.docs.spec.template.spec.volumes.tls.secret.secretName = "docs-tls";
-        };
+        config.kubernetes.resources.services.docs.spec = ipFamilies;
       };
   };
 }
