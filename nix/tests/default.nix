@@ -41,27 +41,26 @@ let
   ];
   withoutProviders =
     (inputs.nixpkgs.lib.nixosSystem {
-      modules =
-        [
-          shared.cluster
-          shared.k3s
-          shared.workloads
-        ]
-        ++ map (p: inputs.homelab-monitoring.nixosModules."${p}-contract") [
-          "alloy"
-          "grafana"
-          "loki"
-          "mimir"
-        ]
-        ++ features
-        ++ [
-          inputs.homelab-shared.nixosModules.homepage-contract
-          inputs.homelab-shared.lib.checks.fixture
-          {
-            nixpkgs.hostPlatform = pkgs.stdenv.hostPlatform.system;
-            homelab.kubernetes.submodules.instances.docs.args.gateway.addresses = [ "10.45.0.9" ];
-          }
-        ];
+      modules = [
+        shared.cluster
+        shared.k3s
+        shared.workloads
+      ]
+      ++ map (p: inputs.homelab-monitoring.nixosModules."${p}-contract") [
+        "alloy"
+        "grafana"
+        "loki"
+        "mimir"
+      ]
+      ++ features
+      ++ [
+        inputs.homelab-shared.nixosModules.homepage-contract
+        inputs.homelab-shared.lib.checks.fixture
+        {
+          nixpkgs.hostPlatform = pkgs.stdenv.hostPlatform.system;
+          homelab.kubernetes.submodules.instances.docs.args.gateway.addresses = [ "10.45.0.9" ];
+        }
+      ];
     }).config;
   present = lib.filter (p: withoutProviders.homelab.${p}.present) providers;
 in

@@ -35,7 +35,10 @@
             tail = builtins.tail loc;
           in
           if head == "<name>" then
-            if lib.isAttrs node then lib.filterAttrs (_: v: !isMissing v) (lib.mapAttrs (_: v: resolve v tail) node) else missing
+            if lib.isAttrs node then
+              lib.filterAttrs (_: v: !isMissing v) (lib.mapAttrs (_: v: resolve v tail) node)
+            else
+              missing
           else if head == "*" then
             if lib.isList node then lib.filter (v: !isMissing v) (map (v: resolve v tail) node) else missing
           else if lib.isAttrs node && node ? ${head} then
@@ -90,7 +93,8 @@
           }
         else
           null;
-      withoutValue = name: lib.any (prefix: name == prefix || lib.hasPrefix "${prefix}." name) cfg.withoutValues;
+      withoutValue =
+        name: lib.any (prefix: name == prefix || lib.hasPrefix "${prefix}." name) cfg.withoutValues;
       values = lib.filterAttrs (_: v: v != null) (
         lib.mapAttrs valueOf (lib.filterAttrs (name: _: !withoutValue name) (self.lib.options system))
       );

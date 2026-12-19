@@ -237,7 +237,12 @@
               site = config.packages.site;
             }
             // import ./nix/tests {
-              inherit inputs pkgs lib features;
+              inherit
+                inputs
+                pkgs
+                lib
+                features
+                ;
             };
             devshells = {
               default = {
