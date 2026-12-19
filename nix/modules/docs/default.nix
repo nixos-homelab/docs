@@ -121,7 +121,9 @@
         inputs.homelab-shared.nixosModules.homepage-contract
       ];
       options.homelab.docs = {
-        enable = lib.mkEnableOption "the docs site, with the current values of this system's options";
+        enable = lib.mkEnableOption "the docs site, with the current values of this system's options" // {
+          default = true;
+        };
         debug = lib.mkEnableOption "debug mode";
         withoutValues = lib.mkOption {
           description = ''
