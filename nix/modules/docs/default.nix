@@ -127,13 +127,17 @@
         debug = lib.mkEnableOption "debug mode";
         withoutValues = lib.mkOption {
           description = ''
-            Options shown without their value, each with the options below it. These hold the cluster manifests, the docs
-            workload among them, whose image holds the site: showing them would make the site depend on itself.
+            Options shown without their value, each with the options below it. The manifests and Kubernetes options hold
+            the cluster manifests, the docs workload among them, whose image holds the site: showing them would make the
+            site depend on itself. The names of the image and source locks are paths in the store copy of each repo
+            source: showing them would change the site with every commit of those repos.
           '';
           type = lib.types.listOf lib.types.str;
           default = [
             "homelab.kubernetes"
             "homelab.cluster.manifests"
+            "homelab.cluster.imageLocks"
+            "homelab.cluster.sourceLocks"
           ];
         };
         site = lib.mkOption {
