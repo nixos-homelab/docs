@@ -11,7 +11,6 @@ let
   shared = inputs.homelab-shared.nixosModules;
   system = inputs.nixpkgs.lib.nixosSystem {
     modules = [
-      shared.cert-manager
       shared.cluster
       shared.homepage
       shared.k3s
@@ -20,39 +19,14 @@ let
     ]
     ++ features
     ++ [
+      inputs.homelab-shared.lib.checks.fixture
+      inputs.homelab-shared.lib.checks.certManagerFixture
       {
         nixpkgs.hostPlatform = pkgs.stdenv.hostPlatform.system;
-        networking.hostName = "docs";
-        # k8sss makes the SSH keys of wheel users step-ca admins. The private half of this one is gone
-        users.users.admin = {
-          isNormalUser = true;
-          uid = 1000;
-          extraGroups = [ "wheel" ];
-          openssh.authorizedKeys.keys = [
-            "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIN+kj02ez01d/NBAbS3ybonaf76LMymdbEblV9pHEwZj admin@example.org"
-          ];
-        };
-        homelab.workloads = {
-          domain = "example.org";
-          acmeProvider = "letsencrypt-staging";
-          gatewayClassName = "example";
-        };
-        homelab.k3s = {
-          enable = true;
-          dataDir = "/var/lib/rancher/k3s";
-        };
-        homelab.cert-manager =
-          let
-            webhook-config = {
-              provider = "inwx";
-              secretName = "dns-credentials";
-            };
-          in
-          {
-            acme-staging-issuer = { inherit webhook-config; };
-            acme-production-issuer = { inherit webhook-config; };
-          };
-        homelab.homepage.enable = true;
+        networking.hostName = lib.mkForce "docs";
+        # Imported for the pages of their options, not run
+        homelab.cert-manager.enable = false;
+        homelab.k8sss.enable = false;
         homelab.kubernetes.submodules.instances.docs.args.gateway.addresses = [ "10.45.0.9" ];
       }
     ];
@@ -69,10 +43,8 @@ let
     (inputs.nixpkgs.lib.nixosSystem {
       modules =
         [
-          shared.cert-manager
           shared.cluster
           shared.k3s
-          shared.k8sss
           shared.workloads
         ]
         ++ map (p: inputs.homelab-monitoring.nixosModules."${p}-contract") [
@@ -142,14 +114,12 @@ in
         };
       }
       ''
-        # The cert-manager release serves its metrics whether or not anything scrapes them
         scraped=$(yq e -N '(.items[]? // .)
           | select(.kind == "ServiceMonitor" or .kind == "PodMonitor"
             or (.kind == "Service" and ([.spec.ports[]? | select(.name // "" | test("metrics"))] | length > 0))
             or ([.. | select(tag == "!!map") | select(has("image") and (.name | tag == "!!str"))
               | select(.name | test("exporter"))] | length > 0))
-          | (.metadata.namespace // "") + "/" + .kind + "/" + .metadata.name' ${withoutProviders.homelab.cluster.payload}/*.yaml \
-          | grep -v '^cert-manager/' || true)
+          | (.metadata.namespace // "") + "/" + .kind + "/" + .metadata.name' ${withoutProviders.homelab.cluster.payload}/*.yaml)
         if [[ -n $scraped ]]; then
           printf "Deployed for Alloy to scrape:\n%s\n" "$scraped" >&2
           exit 1
