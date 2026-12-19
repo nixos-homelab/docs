@@ -114,8 +114,9 @@ in
     PY
     touch $out
   '';
-  # The docs module with the contracts of homepage, Alloy, Grafana, Loki and Mimir and none of their implementations:
-  # the manifests as `docs-manifests` checks them, none of the five present, nothing deployed for Alloy to scrape
+  # The docs module with the contracts of homepage, Alloy, Grafana, Loki and Mimir and none of their implementations;
+  # the PostgreSQL and Redis implementations only where a workload asserts on their presence. The manifests as
+  # `docs-manifests` checks them, none of the five present, nothing deployed for Alloy to scrape
   without-providers =
     assert lib.assertMsg (present == [ ]) "Present without an implementation: ${toString present}";
     pkgs.runCommand "without-providers"
