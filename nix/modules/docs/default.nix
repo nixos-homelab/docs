@@ -138,17 +138,15 @@ in
   imports = [
     inputs.homelab-shared.nixosModules.cluster
     inputs.homelab-shared.nixosModules.workloads
-    inputs.homelab-shared.nixosModules.homepage
+    inputs.homelab-shared.nixosModules.homepage-contract
   ];
   config = lib.mkIf cfg.enable {
     homelab.cluster.images = [ image ];
-    homelab.homepage = lib.mkIf config.homelab.homepage.enable {
-      bookmarks.Homelab.Docs = {
-        enable = lib.mkDefault true;
-        description = "Options and their current values";
-        href = "https://${domain}/";
-        icon = "mdi-book-open-variant";
-      };
+    homelab.homepage.bookmarks.Homelab.Docs = {
+      enable = lib.mkDefault true;
+      description = "Options and their current values";
+      href = "https://${domain}/";
+      icon = "mdi-book-open-variant";
     };
     homelab.kubernetes.submodules.instances.docs =
       let
