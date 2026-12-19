@@ -6,6 +6,7 @@
     systems.url = "github:nix-systems/default-linux";
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
     flake-parts.url = "github:hercules-ci/flake-parts";
+    import-tree.url = "github:denful/import-tree";
     devshell.url = "github:numtide/devshell";
     docs = {
       url = "github:andsens/nix-docs";
@@ -19,6 +20,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.flake-parts.follows = "flake-parts";
       inputs.docs.follows = "docs";
+      inputs.import-tree.follows = "import-tree";
       inputs.homelab-monitoring.follows = "homelab-monitoring";
     };
     homelab-storage = {
@@ -27,6 +29,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.flake-parts.follows = "flake-parts";
       inputs.docs.follows = "docs";
+      inputs.import-tree.follows = "import-tree";
       inputs.homelab-shared.follows = "homelab-shared";
       inputs.kube-generators.follows = "homelab-shared/kube-generators";
       inputs.setup-secrets.follows = "homelab-shared/setup-secrets";
@@ -38,6 +41,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.flake-parts.follows = "flake-parts";
       inputs.docs.follows = "docs";
+      inputs.import-tree.follows = "import-tree";
       inputs.homelab-shared.follows = "homelab-shared";
       inputs.homelab-storage.follows = "homelab-storage";
       inputs.kube-generators.follows = "homelab-shared/kube-generators";
@@ -51,6 +55,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.flake-parts.follows = "flake-parts";
       inputs.docs.follows = "docs";
+      inputs.import-tree.follows = "import-tree";
       inputs.homelab-shared.follows = "homelab-shared";
       inputs.homelab-storage.follows = "homelab-storage";
       inputs.kube-generators.follows = "homelab-shared/kube-generators";
@@ -63,6 +68,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.flake-parts.follows = "flake-parts";
       inputs.docs.follows = "docs";
+      inputs.import-tree.follows = "import-tree";
       inputs.homelab-shared.follows = "homelab-shared";
       inputs.homelab-storage.follows = "homelab-storage";
       inputs.kube-generators.follows = "homelab-shared/kube-generators";
@@ -76,6 +82,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.flake-parts.follows = "flake-parts";
       inputs.docs.follows = "docs";
+      inputs.import-tree.follows = "import-tree";
       inputs.homelab-shared.follows = "homelab-shared";
       inputs.kube-generators.follows = "homelab-shared/kube-generators";
       inputs.setup-secrets.follows = "homelab-shared/setup-secrets";
@@ -87,6 +94,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.flake-parts.follows = "flake-parts";
       inputs.docs.follows = "docs";
+      inputs.import-tree.follows = "import-tree";
       inputs.homelab-shared.follows = "homelab-shared";
       inputs.homelab-storage.follows = "homelab-storage";
       inputs.kube-generators.follows = "homelab-shared/kube-generators";
@@ -99,6 +107,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.flake-parts.follows = "flake-parts";
       inputs.docs.follows = "docs";
+      inputs.import-tree.follows = "import-tree";
       inputs.homelab-shared.follows = "homelab-shared";
       inputs.homelab-storage.follows = "homelab-storage";
       inputs.homelab-monitoring.follows = "homelab-monitoring";
@@ -116,14 +125,21 @@
     }@inputs:
     flake-parts.lib.mkFlake { inherit inputs; } (
       {
-        flake-parts-lib,
+        config,
         self,
         inputs,
         lib,
         ...
       }:
+      let
+        features = lib.attrValues config.homelab.features;
+      in
       {
-        imports = [ inputs.devshell.flakeModule ];
+        imports = [
+          inputs.devshell.flakeModule
+          ./nix/features.nix
+          (inputs.import-tree ./nix/modules)
+        ];
         systems = import systems;
         flake =
           let
@@ -141,7 +157,6 @@
             };
           in
           {
-            nixosModules.docs = flake-parts-lib.importApply ./nix/modules/docs { inherit self inputs; };
             lib = {
               /**
                 The site: its mkdocs.yml (`config`) and the site built strict from it (`site`). `values` (option name
@@ -222,7 +237,7 @@
               site = config.packages.site;
             }
             // import ./nix/tests {
-              inherit self inputs pkgs lib;
+              inherit inputs pkgs lib features;
             };
             devshells = {
               default = {

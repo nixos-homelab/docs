@@ -2,15 +2,24 @@
 # manifests and image against the Kubernetes schemas, the cluster site carrying the system's values, and the module
 # without the providers it writes to
 {
-  self,
   inputs,
   pkgs,
   lib,
+  features,
 }:
 let
+  shared = inputs.homelab-shared.nixosModules;
   system = inputs.nixpkgs.lib.nixosSystem {
-    modules = lib.attrValues inputs.homelab-shared.nixosModules ++ [
-      self.nixosModules.docs
+    modules = [
+      shared.cert-manager
+      shared.cluster
+      shared.homepage
+      shared.k3s
+      shared.k8sss
+      shared.workloads
+    ]
+    ++ features
+    ++ [
       {
         nixpkgs.hostPlatform = pkgs.stdenv.hostPlatform.system;
         networking.hostName = "docs";
@@ -60,15 +69,21 @@ let
   withoutProviders =
     (inputs.nixpkgs.lib.nixosSystem {
       modules =
-        lib.attrValues (lib.removeAttrs inputs.homelab-shared.nixosModules [ "homepage" ])
+        [
+          shared.cert-manager
+          shared.cluster
+          shared.k3s
+          shared.k8sss
+          shared.workloads
+        ]
         ++ map (p: inputs.homelab-monitoring.nixosModules."${p}-contract") [
           "alloy"
           "grafana"
           "loki"
           "mimir"
         ]
+        ++ features
         ++ [
-          self.nixosModules.docs
           inputs.homelab-shared.nixosModules.homepage-contract
           inputs.homelab-shared.lib.checks.fixture
           {
