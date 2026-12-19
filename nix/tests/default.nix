@@ -1,5 +1,6 @@
 # Checks of the docs module on a system with shared's modules, set up as shared's manifests check sets one up: its
-# manifests and image against the Kubernetes schemas, and the cluster site carrying the system's values
+# manifests and image against the Kubernetes schemas, the cluster site carrying the system's values, and the module
+# without the providers it writes to
 {
   self,
   inputs,
@@ -49,6 +50,35 @@ let
     ];
   };
   inherit (system.config.homelab.docs) site;
+  providers = [
+    "alloy"
+    "grafana"
+    "homepage"
+    "loki"
+    "mimir"
+  ];
+  withoutProviders =
+    (inputs.nixpkgs.lib.nixosSystem {
+      modules =
+        lib.attrValues (lib.removeAttrs inputs.homelab-shared.nixosModules [ "homepage" ])
+        ++ map (p: inputs.homelab-monitoring.nixosModules."${p}-contract") [
+          "alloy"
+          "grafana"
+          "loki"
+          "mimir"
+        ]
+        ++ [
+          self.nixosModules.docs
+          inputs.homelab-shared.nixosModules.homepage-contract
+          inputs.homelab-shared.lib.checks.fixture
+          {
+            nixpkgs.hostPlatform = pkgs.stdenv.hostPlatform.system;
+            homelab.docs.enable = true;
+            homelab.kubernetes.submodules.instances.docs.args.gateway.addresses = [ "10.45.0.9" ];
+          }
+        ];
+    }).config;
+  present = lib.filter (p: withoutProviders.homelab.${p}.present) providers;
 in
 {
   docs-manifests = inputs.homelab-shared.lib.checks.manifests {
@@ -84,4 +114,32 @@ in
     PY
     touch $out
   '';
+  # The docs module with the contracts of homepage, Alloy, Grafana, Loki and Mimir and none of their implementations:
+  # the manifests as `docs-manifests` checks them, none of the five present, nothing deployed for Alloy to scrape
+  without-providers =
+    assert lib.assertMsg (present == [ ]) "Present without an implementation: ${toString present}";
+    pkgs.runCommand "without-providers"
+      {
+        nativeBuildInputs = [ pkgs.yq-go ];
+        manifests = inputs.homelab-shared.lib.checks.manifests {
+          inherit pkgs;
+          config = withoutProviders;
+          name = "without-providers";
+        };
+      }
+      ''
+        # The cert-manager release serves its metrics whether or not anything scrapes them
+        scraped=$(yq e -N '(.items[]? // .)
+          | select(.kind == "ServiceMonitor" or .kind == "PodMonitor"
+            or (.kind == "Service" and ([.spec.ports[]? | select(.name // "" | test("metrics"))] | length > 0))
+            or ([.. | select(tag == "!!map") | select(has("image") and (.name | tag == "!!str"))
+              | select(.name | test("exporter"))] | length > 0))
+          | (.metadata.namespace // "") + "/" + .kind + "/" + .metadata.name' ${withoutProviders.homelab.cluster.payload}/*.yaml \
+          | grep -v '^cert-manager/' || true)
+        if [[ -n $scraped ]]; then
+          printf "Deployed for Alloy to scrape:\n%s\n" "$scraped" >&2
+          exit 1
+        fi
+        touch $out
+      '';
 }
