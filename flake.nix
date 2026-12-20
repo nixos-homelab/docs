@@ -5,9 +5,15 @@
   inputs = {
     systems.url = "github:nix-systems/default-linux";
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
-    flake-parts.url = "github:hercules-ci/flake-parts";
+    flake-parts = {
+      url = "github:hercules-ci/flake-parts";
+      inputs.nixpkgs-lib.follows = "nixpkgs";
+    };
     import-tree.url = "github:denful/import-tree";
-    devshell.url = "github:numtide/devshell";
+    devshell = {
+      url = "github:numtide/devshell";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     docs = {
       url = "github:andsens/nix-docs";
       inputs.systems.follows = "systems";
@@ -22,6 +28,8 @@
       inputs.docs.follows = "docs";
       inputs.import-tree.follows = "import-tree";
       inputs.homelab-monitoring.follows = "homelab-monitoring";
+      inputs.homelab-networking.follows = "homelab-networking";
+      inputs.kubenix.inputs.devshell.follows = "devshell";
     };
     homelab-storage = {
       url = "github:nixos-homelab/storage";
@@ -235,6 +243,12 @@
               # One lock node per homelab repo
               flake-lock = inputs.homelab-shared.lib.checks.flakeLock {
                 inherit pkgs;
+                lockFile = ./flake.lock;
+              };
+              # The follows that flake-edit derives from the lock
+              flake-follows = inputs.homelab-shared.lib.checks.flakeFollows {
+                inherit pkgs;
+                flake = ./flake.nix;
                 lockFile = ./flake.lock;
               };
               # The site, built strict: broken links and missing pages fail the check
