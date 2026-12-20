@@ -228,6 +228,10 @@
                 deadnix --fail --no-lambda-pattern-names ${self}
                 touch $out
               '';
+              formatting = pkgs.runCommand "formatting" { nativeBuildInputs = [ pkgs.nixfmt ]; } ''
+                find ${self} -name '*.nix' -exec nixfmt --check {} +
+                touch $out
+              '';
               # One lock node per homelab repo
               flake-lock = inputs.homelab-shared.lib.checks.flakeLock {
                 inherit pkgs;
