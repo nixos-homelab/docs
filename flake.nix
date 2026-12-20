@@ -235,6 +235,11 @@
               };
               # The site, built strict: broken links and missing pages fail the check
               site = config.packages.site;
+              # Each workload feature evaluates with k3s and the host module of shared, and nothing else
+              alone = inputs.homelab-shared.lib.checks.alone {
+                inherit pkgs;
+                features = lib.getAttrs [ "docs" ] self.nixosModules;
+              };
             }
             // import ./nix/tests {
               inherit
